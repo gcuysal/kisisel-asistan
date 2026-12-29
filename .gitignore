@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+*.log
+*.local
+*.tsbuildinfo
+desktop.ini
+.tmp.driveupload
+public/gitar-okulum-snapshot.json
+
