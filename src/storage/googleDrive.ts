@@ -111,8 +111,12 @@ export async function requestDriveAccessToken(
         reject(new Error(err?.message || 'Google oturum penceresi kapatıldı veya engellendi.'));
       },
     });
-    // Avoid forcing full consent screen again once the user has already granted access
-    client.requestAccessToken({ prompt: interactive ? (hasConnectedBefore ? '' : 'consent') : '' });
+    // On interactive click, let GIS pick the cleanest prompt (or consent on first connect)
+    if (interactive) {
+      client.requestAccessToken(hasConnectedBefore ? {} : { prompt: 'consent' });
+    } else {
+      client.requestAccessToken({ prompt: '' });
+    }
   });
 }
 
