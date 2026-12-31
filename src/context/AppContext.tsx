@@ -23,7 +23,7 @@ import type {
   ViewId,
   Workout,
 } from '../types';
-import { createDefaultSyncSettings, createEmptyData, createSeedData } from '../data/seed';
+import { createDefaultSyncSettings, createEmptyData, createSeedData, DEFAULT_GOOGLE_CLIENT_ID } from '../data/seed';
 import {
   clearAllFiles,
   deleteFileBlob,
@@ -218,7 +218,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           await saveAppData(initialData);
         }
         if (savedSettings) {
-          setSettings({ ...createDefaultSyncSettings(), ...savedSettings });
+          setSettings({
+            ...createDefaultSyncSettings(),
+            ...savedSettings,
+            googleClientId: savedSettings.googleClientId?.trim() || DEFAULT_GOOGLE_CLIENT_ID,
+          });
         }
       } catch (err) {
         console.error('Veri yükleme hatası:', err);

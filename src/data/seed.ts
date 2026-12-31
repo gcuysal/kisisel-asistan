@@ -13,9 +13,12 @@ export function createDefaultCategories(): Category[] {
   ];
 }
 
+export const DEFAULT_GOOGLE_CLIENT_ID =
+  '896883346162-js925v7jcf8revvgirmra429e8futfnp.apps.googleusercontent.com';
+
 export function createDefaultSyncSettings(): SyncSettings {
   return {
-    googleClientId: '',
+    googleClientId: DEFAULT_GOOGLE_CLIENT_ID,
     autoSync: true,
     syncAttachments: true,
     soundEnabled: true,
