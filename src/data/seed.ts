@@ -1,8 +1,12 @@
 import type { AppData, Category, SyncSettings } from '../types';
 import { addDaysStr, nowIso, todayStr } from '../utils/id';
 
+// Fixed past timestamp so untouched starter seed data NEVER overwrites real user edits
+// when connecting a brand-new device (e.g., iPhone 12) to Google Drive.
+const SEED_TS = '2025-01-01T00:00:00.000Z';
+
 export function createDefaultCategories(): Category[] {
-  const ts = nowIso();
+  const ts = SEED_TS;
   return [
     { id: 'is', name: 'İş', color: '#3b82f6', icon: 'Briefcase', weeklyGoalMinutes: 2400, isSystem: true, updatedAt: ts },
     { id: 'yuksek-lisans', name: 'Yüksek Lisans', color: '#7c3aed', icon: 'GraduationCap', weeklyGoalMinutes: 900, isSystem: true, updatedAt: ts },
@@ -61,7 +65,7 @@ export function createEmptyData(): AppData {
 }
 
 export function createSeedData(): AppData {
-  const ts = nowIso();
+  const ts = SEED_TS;
   const today = todayStr();
   const plus2Hours = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
   const tomorrowMorning = `${addDaysStr(today, 1)}T09:30:00`;

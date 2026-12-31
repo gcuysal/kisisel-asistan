@@ -323,7 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         driveFolderId: rootFolderId,
         driveAttachmentsFolderId: attachmentsFolderId,
         driveDataFileId: uploaded.id,
-        lastSyncAt: nowIso(),
+        lastSyncAt: uploaded.modifiedTime || nowIso(),
       }));
       setSyncStatus('synced');
       setSyncError(null);
@@ -352,7 +352,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncError(null);
 
       try {
-        const token = await requestDriveAccessToken(clientId, interactive);
+        const hasConnectedBefore = Boolean(settingsRef.current.connectedEmail);
+        const token = await requestDriveAccessToken(clientId, interactive, hasConnectedBefore);
         setTokenReady(true);
 
         if (!settingsRef.current.connectedEmail) {
@@ -377,24 +378,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         const remoteData = await downloadRemoteData(token, remoteMeta.id);
         const lastSync = settingsRef.current.lastSyncAt || '';
-        const localChanged = dataRef.current.updatedAt > lastSync;
-        const remoteChanged = remoteMeta.modifiedTime > lastSync;
+        const localIsUntouchedSeed = dataRef.current.updatedAt <= '2025-01-02T00:00:00.000Z';
 
-        if (lastSync && localChanged && remoteChanged && dataRef.current.updatedAt !== remoteData.updatedAt) {
-          // Both devices edited since last sync -> prompt user (with Smart Merge recommended)
-          setConflict({
-            localData: dataRef.current,
-            remoteData,
-            remoteModifiedTime: remoteMeta.modifiedTime,
-          });
-          setSyncStatus('conflict');
+        // If this device only has starter seed data and Drive already has real data, adopt Drive cleanly
+        if (localIsUntouchedSeed && remoteData.updatedAt > dataRef.current.updatedAt) {
+          setData(remoteData);
+          isDirtyRef.current = false;
+          setSettings((prev) => ({
+            ...prev,
+            driveFolderId: rootFolderId,
+            driveAttachmentsFolderId: attachmentsFolderId,
+            driveDataFileId: remoteMeta.id,
+            lastSyncAt: remoteMeta.modifiedTime || nowIso(),
+          }));
+          setSyncStatus('synced');
+          setSyncError(null);
+          if (interactive) {
+            notify({ type: 'success', title: 'Drive verileri indirildi', message: 'Bu cihaz Google Drive ile eşitlendi.' });
+          }
           return;
         }
 
+        // Always merge cleanly across devices using per-item updatedAt + deletedIds tombstones
         const merged = mergeAppData(dataRef.current, remoteData);
-        await performUpload(token, rootFolderId, attachmentsFolderId, merged, remoteMeta.id);
+        const unsyncedAttachments = merged.attachments.some((a) => !a.syncedToDrive);
+        const localHasNewerData =
+          isDirtyRef.current ||
+          unsyncedAttachments ||
+          merged.tasks.length !== remoteData.tasks.length ||
+          merged.notes.length !== remoteData.notes.length ||
+          merged.plannerEvents.length !== remoteData.plannerEvents.length ||
+          merged.reminders.length !== remoteData.reminders.length ||
+          merged.books.length !== remoteData.books.length ||
+          merged.guitarSessions.length !== remoteData.guitarSessions.length ||
+          merged.guitarPieces.length !== remoteData.guitarPieces.length ||
+          merged.workouts.length !== remoteData.workouts.length ||
+          merged.growthEntries.length !== remoteData.growthEntries.length ||
+          JSON.stringify(merged.gitarOkulum?.gdone || {}) !== JSON.stringify(remoteData.gitarOkulum?.gdone || {}) ||
+          JSON.stringify(merged.gitarOkulum?.songs || []) !== JSON.stringify(remoteData.gitarOkulum?.songs || []) ||
+          (lastSync ? dataRef.current.updatedAt > lastSync : dataRef.current.updatedAt > remoteData.updatedAt);
+
+        if (localHasNewerData) {
+          await performUpload(token, rootFolderId, attachmentsFolderId, merged, remoteMeta.id);
+        } else {
+          setData(merged);
+          isDirtyRef.current = false;
+          setSettings((prev) => ({
+            ...prev,
+            driveFolderId: rootFolderId,
+            driveAttachmentsFolderId: attachmentsFolderId,
+            driveDataFileId: remoteMeta.id,
+            lastSyncAt: remoteMeta.modifiedTime || nowIso(),
+          }));
+          setSyncStatus('synced');
+          setSyncError(null);
+        }
+
         if (interactive) {
-          notify({ type: 'success', title: 'Senkronizasyon tamamlandı', message: 'Google Drive güncel.' });
+          notify({
+            type: 'success',
+            title: 'Senkronizasyon tamamlandı',
+            message: localHasNewerData ? 'Veriler birleştirildi ve Drive güncellendi.' : 'Google Drive güncel verileri alındı.',
+          });
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Senkronizasyon sırasında hata oluştu.';
@@ -473,11 +518,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (autoSyncTimer.current) window.clearTimeout(autoSyncTimer.current);
     autoSyncTimer.current = window.setTimeout(() => {
       syncWithGoogleDrive(false).catch(() => undefined);
-    }, 6000);
+    }, 3500);
     return () => {
       if (autoSyncTimer.current) window.clearTimeout(autoSyncTimer.current);
     };
   }, [data, ready, settings.autoSync, syncWithGoogleDrive]);
+
+  // Auto-pull latest Google Drive state on focus / tab return / every 30s when token is active
+  useEffect(() => {
+    if (!ready || !settings.autoSync) return;
+    const pullIfActive = () => {
+      if (document.visibilityState === 'visible' && getActiveToken() && !syncingRef.current) {
+        syncWithGoogleDrive(false).catch(() => undefined);
+      }
+    };
+    const interval = window.setInterval(pullIfActive, 30000);
+    window.addEventListener('focus', pullIfActive);
+    document.addEventListener('visibilitychange', pullIfActive);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', pullIfActive);
+      document.removeEventListener('visibilitychange', pullIfActive);
+    };
+  }, [ready, settings.autoSync, syncWithGoogleDrive]);
 
   // Reminder polling engine (every 20s)
   useEffect(() => {

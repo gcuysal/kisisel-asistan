@@ -83,7 +83,8 @@ export function clearToken(): void {
 
 export async function requestDriveAccessToken(
   clientId: string,
-  interactive = true
+  interactive = true,
+  hasConnectedBefore = false
 ): Promise<string> {
   if (!clientId.trim()) {
     throw new Error('Önce Google Cloud OAuth Client ID bilginizi girin.');
@@ -110,7 +111,8 @@ export async function requestDriveAccessToken(
         reject(new Error(err?.message || 'Google oturum penceresi kapatıldı veya engellendi.'));
       },
     });
-    client.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+    // Avoid forcing full consent screen again once the user has already granted access
+    client.requestAccessToken({ prompt: interactive ? (hasConnectedBefore ? '' : 'consent') : '' });
   });
 }
 

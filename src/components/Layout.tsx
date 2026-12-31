@@ -73,7 +73,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const renderSyncPill = () => {
     const labelMap = {
-      idle: isDriveConnected ? 'Drive Hazır' : 'Drive Bağla',
+      idle: isDriveConnected ? 'Drive Eşitle' : 'Drive Bağla',
       syncing: 'Eşitleniyor...',
       synced: 'Drive Güncel',
       offline: 'Çevrimdışı',

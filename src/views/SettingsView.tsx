@@ -198,6 +198,12 @@ export const SettingsView: React.FC = () => {
           )}
         </div>
 
+        {settings.lastSyncAt && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            İpucu: Yeni bir cihazda veya sayfayı yeniledikten sonra üst bardaki <strong>Drive Eşitle</strong> butonuna bir kez basın; ardından açık kaldığı sürece değişiklikler otomatik olarak çift yönlü eşitlenir (30 sn’de bir ve sekmeye dönünce kontrol edilir).
+          </p>
+        )}
+
         {syncError && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300">
             {syncError}
